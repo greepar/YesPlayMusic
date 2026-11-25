@@ -10,6 +10,7 @@ import { createMenu } from './menu';
 import { isCreateTray, isMac } from '@/utils/platform';
 import { isPlayerCommand } from '@/player/protocol';
 import { injectMetadata } from './metadata';
+import { createDiscordPresence } from './discordPresence';
 
 let latestPlayerSnapshot = null;
 export const getLatestPlayerSnapshot = () => latestPlayerSnapshot;
@@ -78,11 +79,6 @@ const exitAskWithoutMac = (e, win) => {
       log(err);
     });
 };
-
-const client = require('discord-rich-presence')('818936529484906596');
-client.on('error', error => {
-  log(`Discord Rich Presence unavailable: ${error.message}`);
-});
 
 export function initIpcMain(
   win,
@@ -243,12 +239,16 @@ export function initIpcMain(
     win.isMaximized() ? win.unmaximize() : win.maximize();
   });
 
+  const discordPresence = createDiscordPresence(log);
+  app.once('will-quit', () => discordPresence.stop());
+
   ipcMain.on('settings', (event, options) => {
     if (!isUiSender(event)) return;
     const autoCheckChanged =
       (store.get('settings.autoCheckUpdates') !== false) !==
       (options.autoCheckUpdates !== false);
     store.set('settings', options);
+    if (!options.enableDiscordRichPresence) discordPresence.stop();
     if (autoCheckChanged) updates?.configure();
     audioWindow?.webContents.send('settings-sync', options);
     if (options.enableGlobalShortcut) {
@@ -259,29 +259,28 @@ export function initIpcMain(
     }
   });
 
-  ipcMain.on('playDiscordPresence', (event, track) => {
-    client.updatePresence({
+  const updateDiscordPresence = (track, playing) => {
+    if (!store.get('settings.enableDiscordRichPresence')) return;
+    discordPresence.update({
       details: track.name + ' - ' + track.ar.map(ar => ar.name).join(','),
       state: track.al.name,
-      endTimestamp: Date.now() + track.dt,
-      largeImageKey: track.al.picUrl,
-      largeImageText: 'Listening ' + track.name,
-      smallImageKey: 'play',
-      smallImageText: 'Playing',
+      timestamps: playing ? { end: Date.now() + track.dt } : undefined,
+      assets: {
+        large_image: track.al.picUrl,
+        large_text: playing ? 'Listening ' + track.name : 'YesPlayMusic',
+        small_image: playing ? 'play' : 'pause',
+        small_text: playing ? 'Playing' : 'Pause',
+      },
       instance: true,
     });
+  };
+
+  ipcMain.on('playDiscordPresence', (event, track) => {
+    updateDiscordPresence(track, true);
   });
 
   ipcMain.on('pauseDiscordPresence', (event, track) => {
-    client.updatePresence({
-      details: track.name + ' - ' + track.ar.map(ar => ar.name).join(','),
-      state: track.al.name,
-      largeImageKey: track.al.picUrl,
-      largeImageText: 'YesPlayMusic',
-      smallImageKey: 'pause',
-      smallImageText: 'Pause',
-      instance: true,
-    });
+    updateDiscordPresence(track, false);
   });
 
   ipcMain.on('setProxy', (event, config) => {

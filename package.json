@@ -1,6 +1,6 @@
 {
   "name": "yesplaymusic",
-  "version": "0.6.28",
+  "version": "0.6.29",
   "private": true,
   "description": "A third party music player for Netease Music",
   "author": "qier222<qier222@outlook.com>",
@@ -44,7 +44,6 @@
     "crypto-js": "^4.2.0",
     "dayjs": "^1.11.23",
     "dexie": "^4.4.6",
-    "discord-rich-presence": "^0.0.8",
     "electron-context-menu": "^5.0.0",
     "electron-debug": "^4.1.0",
     "electron-devtools-installer": "^4.0",
