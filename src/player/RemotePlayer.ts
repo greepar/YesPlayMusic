@@ -19,6 +19,7 @@ const METHODS = [
   'playArtistByID',
   'playTrackOnListByID',
   'playIntelligenceListById',
+  'enterIntelligenceMode',
   'addTrackToPlayNext',
   'playPersonalFM',
   'moveToFMTrash',

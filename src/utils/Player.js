@@ -145,6 +145,9 @@ export default class {
       return;
     }
     this._repeatMode = mode;
+    if (this._playlistSource?.type === 'intelligence') {
+      this._playlistSource = { ...this._playlistSource, type: 'playlist' };
+    }
   }
   get shuffle() {
     return this._shuffle;
@@ -156,6 +159,9 @@ export default class {
       return;
     }
     this._shuffle = shuffle;
+    if (shuffle && this._playlistSource?.type === 'intelligence') {
+      this._playlistSource = { ...this._playlistSource, type: 'playlist' };
+    }
     if (shuffle) {
       this._shuffleTheList();
     }
@@ -339,10 +345,16 @@ export default class {
     return [this.list[next], next];
   }
   async _shuffleTheList(firstTrackID = this.currentTrackID) {
+    if (!Array.isArray(this._list) || this._list.length === 0) {
+      this._shuffledList = [];
+      return;
+    }
     let list = this._list.filter(tid => tid !== firstTrackID);
     if (firstTrackID === 'first') list = this._list;
     this._shuffledList = shuffle(list);
-    if (firstTrackID !== 'first') this._shuffledList.unshift(firstTrackID);
+    if (firstTrackID !== 'first' && firstTrackID) {
+      this._shuffledList.unshift(firstTrackID);
+    }
   }
   async _scrobble(track, time, completed = false) {
     if (!track?.id) return;
@@ -820,6 +832,18 @@ export default class {
     for (const [key, value] of Object.entries(player)) {
       this[key] = value;
     }
+    // Recover if a persisted shuffle list was empty/truncated relative to _list.
+    if (
+      this._shuffle &&
+      Array.isArray(this._list) &&
+      this._list.length > 1 &&
+      (!Array.isArray(this._shuffledList) ||
+        this._shuffledList.length !== this._list.length)
+    ) {
+      this._shuffleTheList(this.currentTrackID);
+      const idx = this._shuffledList.indexOf(this.currentTrackID);
+      this._shuffledCurrent = idx >= 0 ? idx : 0;
+    }
   }
   _initMediaSession() {
     if ('mediaSession' in navigator) {
@@ -1215,6 +1239,9 @@ export default class {
       this.current = this.list.indexOf(autoPlayTrackID);
       this._replaceCurrentTrack(autoPlayTrackID);
     }
+    // Persist the new playlist immediately so quitting soon after switching
+    // (or audioWindow.destroy() on quit) cannot drop the updated _list.
+    this.saveSelfToLocalStorage();
   }
   playAlbumByID(id, trackID = 'first') {
     return this._playFetchedList(
@@ -1265,9 +1292,30 @@ export default class {
           );
         }),
       id,
-      'playlist',
+      'intelligence',
       trackID
     );
+  }
+  /**
+   * Switch the current queue into intelligence (心动) mode without stopping
+   * or restarting the currently playing track.
+   */
+  async enterIntelligenceMode(id, seedTrackID = this.currentTrackID) {
+    const songId = seedTrackID || this.currentTrackID;
+    if (!id || !songId) return false;
+    this._isPersonalFM = false;
+    this._shuffle = false;
+    this._repeatMode = 'on';
+    this._playlistSource = { type: 'intelligence', id };
+    const result = await intelligencePlaylist({ id: songId, pid: id });
+    const ids = (result?.data || [])
+      .map(t => t.id)
+      .filter(tid => tid && tid !== songId);
+    if (!ids.length) return false;
+    this.list = [songId, ...ids];
+    this.current = 0;
+    this.saveSelfToLocalStorage();
+    return true;
   }
   addTrackToPlayNext(trackID, playNow = false) {
     this._playNextList.push(trackID);

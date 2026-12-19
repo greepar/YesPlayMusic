@@ -52,6 +52,12 @@ export default {
     playerShuffle() {
       return this.player.shuffle;
     },
+    playerList() {
+      return this.player.list;
+    },
+    playerCurrent() {
+      return this.player.current;
+    },
     filteredTracks() {
       let trackIDs = this.player.list.slice(
         this.player.current + 1,
@@ -65,9 +71,9 @@ export default {
       return this.player.playNextList;
     },
     playNextTracks() {
-      return this.playNextList.map(tid => {
-        return this.tracks.find(t => t.id === tid);
-      });
+      return this.playNextList
+        .map(tid => this.tracks.find(t => t.id === tid))
+        .filter(t => t);
     },
   },
   watch: {
@@ -75,6 +81,12 @@ export default {
       this.loadTracks();
     },
     playerShuffle() {
+      this.loadTracks();
+    },
+    playerList() {
+      this.loadTracks();
+    },
+    playerCurrent() {
       this.loadTracks();
     },
     playNextList() {
@@ -101,12 +113,15 @@ export default {
       let loadedTrackIDs = this.tracks.map(t => t.id);
 
       if (trackIDs.length > 0) {
-        getTrackDetail(trackIDs.join(',')).then(data => {
-          let newTracks = data.songs.filter(
-            t => !loadedTrackIDs.includes(t.id)
-          );
-          this.tracks.push(...newTracks);
-        });
+        getTrackDetail(trackIDs.join(','))
+          .then(data => {
+            if (!data?.songs?.length) return;
+            let newTracks = data.songs.filter(
+              t => !loadedTrackIDs.includes(t.id)
+            );
+            this.tracks.push(...newTracks);
+          })
+          .catch(() => {});
       }
     },
   },

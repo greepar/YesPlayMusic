@@ -112,31 +112,20 @@
           /></button-icon>
           <button-icon
             :class="{
-              active: player.repeatMode !== 'off',
+              active: playbackMode !== 'on' || player.repeatMode !== 'off',
               disabled: player.isPersonalFM,
             }"
-            :title="
-              player.repeatMode === 'one'
-                ? $t('player.repeatTrack')
-                : $t('player.repeat')
-            "
-            @click="switchRepeatMode"
+            :title="playbackModeTitle"
+            @click="cyclePlaybackMode"
           >
+            <svg-icon v-show="playbackMode === 'on'" icon-class="repeat" />
+            <svg-icon v-show="playbackMode === 'one'" icon-class="repeat-1" />
+            <svg-icon v-show="playbackMode === 'shuffle'" icon-class="shuffle" />
             <svg-icon
-              v-show="player.repeatMode !== 'one'"
-              icon-class="repeat"
-            />
-            <svg-icon
-              v-show="player.repeatMode === 'one'"
-              icon-class="repeat-1"
+              v-show="playbackMode === 'intelligence'"
+              icon-class="heart-mode"
             />
           </button-icon>
-          <button-icon
-            :class="{ active: player.shuffle, disabled: player.isPersonalFM }"
-            :title="$t('player.shuffle')"
-            @click="switchShuffle"
-            ><svg-icon icon-class="shuffle"
-          /></button-icon>
           <button-icon
             v-if="settings.enableReversedMode"
             :class="{ active: player.reversed, disabled: player.isPersonalFM }"
@@ -198,6 +187,7 @@ export default {
   data() {
     return {
       mouseDownTarget: null,
+      pendingIntelligence: false,
     };
   },
   computed: {
@@ -218,6 +208,33 @@ export default {
     },
     audioSource() {
       return this.player.sourceKind === 'kuwo' ? '音源来自酷我音乐' : '';
+    },
+    canUseIntelligenceMode() {
+      const likedPlaylistID = this.data?.likedSongPlaylistID;
+      if (!likedPlaylistID) return false;
+      const source = this.player.playlistSource;
+      return (
+        (source?.type === 'playlist' || source?.type === 'intelligence') &&
+        Number(source?.id) === Number(likedPlaylistID)
+      );
+    },
+    isIntelligenceMode() {
+      return (
+        this.pendingIntelligence ||
+        this.player.playlistSource?.type === 'intelligence'
+      );
+    },
+    playbackMode() {
+      if (this.isIntelligenceMode) return 'intelligence';
+      if (this.player.shuffle) return 'shuffle';
+      if (this.player.repeatMode === 'one') return 'one';
+      return 'on';
+    },
+    playbackModeTitle() {
+      if (this.playbackMode === 'intelligence') return '心动模式';
+      if (this.playbackMode === 'shuffle') return this.$t('player.shuffle');
+      if (this.playbackMode === 'one') return this.$t('player.repeatTrack');
+      return this.$t('player.repeat');
     },
   },
   mounted() {
@@ -281,6 +298,51 @@ export default {
     },
     switchShuffle() {
       this.player.switchShuffle();
+    },
+    cyclePlaybackMode() {
+      if (this.player.isPersonalFM) return;
+      const mode = this.playbackMode;
+      if (mode === 'on') {
+        this.pendingIntelligence = false;
+        this.player.repeatMode = 'on';
+        this.player.shuffle = true;
+        this.showToast(this.$t('player.shuffle'));
+      } else if (mode === 'shuffle') {
+        const likedPlaylistID = this.data?.likedSongPlaylistID;
+        if (this.canUseIntelligenceMode && likedPlaylistID) {
+          this.pendingIntelligence = true;
+          this.showToast('心动模式');
+          Promise.resolve(
+            this.player.enterIntelligenceMode(
+              likedPlaylistID,
+              this.player.currentTrackID
+            )
+          )
+            .catch(() => {
+              this.pendingIntelligence = false;
+              this.player.repeatMode = 'on';
+              this.showToast('切换心动模式失败');
+            })
+            .finally(() => {
+              this.pendingIntelligence = false;
+            });
+        } else {
+          this.pendingIntelligence = false;
+          this.player.shuffle = false;
+          this.player.repeatMode = 'one';
+          this.showToast(this.$t('player.repeatTrack'));
+        }
+      } else if (mode === 'intelligence') {
+        this.pendingIntelligence = false;
+        this.player.shuffle = false;
+        this.player.repeatMode = 'one';
+        this.showToast(this.$t('player.repeatTrack'));
+      } else {
+        this.pendingIntelligence = false;
+        this.player.shuffle = false;
+        this.player.repeatMode = 'on';
+        this.showToast(this.$t('player.repeat'));
+      }
     },
     switchReversed() {
       this.player.switchReversed();

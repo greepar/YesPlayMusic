@@ -47,6 +47,7 @@ function stateSignature() {
     player.repeatMode,
     player.shuffle,
     player.reversed,
+    player.playlistSource?.type,
     player.volume,
     player.current,
     player.list.length,

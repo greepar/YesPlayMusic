@@ -185,6 +185,11 @@ module.exports = [
     module: require('@neteasecloudmusicapienhanced/api/module/search'),
   },
   {
+    identifier: 'search_suggest',
+    route: '/search/suggest',
+    module: require('@neteasecloudmusicapienhanced/api/module/search_suggest'),
+  },
+  {
     identifier: 'scrobble',
     route: '/scrobble',
     module: require('@neteasecloudmusicapienhanced/api/module/scrobble'),

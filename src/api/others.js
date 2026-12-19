@@ -28,6 +28,21 @@ export function search(params) {
   });
 }
 
+/**
+ * 搜索建议（输入时的预览）
+ * type 为 'mobile' 时返回 result.allMatch（关键词补全）
+ * 默认返回 result.songs / artists / albums / playlists / order
+ * @param {string} keywords
+ * @param {string=} type
+ */
+export function searchSuggest(keywords, type) {
+  return request({
+    url: '/search/suggest',
+    method: 'get',
+    params: type ? { keywords, type } : { keywords },
+  });
+}
+
 export function personalFM() {
   return request({
     url: '/personal_fm',

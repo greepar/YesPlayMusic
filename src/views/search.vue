@@ -88,6 +88,7 @@
 import { mapActions } from 'vuex';
 import { getTrackDetail } from '@/api/track';
 import { search } from '@/api/others';
+import { parseNeteaseInput } from '@/utils/neteaseLink';
 import NProgress from 'nprogress';
 
 import TrackList from '@/components/TrackList.vue';
@@ -159,7 +160,9 @@ export default {
           return { result: result.result, type };
         })
         .catch(err => {
-          showToast(err.response.data.msg || err.response.data.message);
+          const msg = err?.response?.data?.msg || err?.response?.data?.message;
+          if (msg) showToast(msg);
+          return { result: undefined, type };
         });
     },
     getData() {
@@ -167,14 +170,28 @@ export default {
         if (!this.show) NProgress.start();
       }, 1000);
       this.show = false;
+      this.tracks = [];
+      this.artists = [];
+      this.albums = [];
+      this.playlists = [];
+      this.musicVideos = [];
+
+      const keywords = this.keywords;
+      const parsed = parseNeteaseInput(keywords);
+      let idTrack = null;
+
+      const mergeIdTrack = () => {
+        if (!idTrack || keywords !== this.keywords) return;
+        const rest = this.tracks.filter(t => t.id !== idTrack.id);
+        this.tracks = [idTrack, ...rest];
+      };
 
       const requestAll = requests => {
-        const keywords = this.keywords;
         Promise.all(requests).then(results => {
           if (keywords != this.keywords) return;
           results.map(result => {
+            if (!result || result.result === undefined) return;
             const searchType = result.type;
-            if (result.result === undefined) return;
             result = result.result;
             switch (searchType) {
               case 'all':
@@ -191,6 +208,7 @@ export default {
                 break;
               case 'tracks':
                 this.tracks = result.songs ?? [];
+                mergeIdTrack();
                 this.getTracksDetail();
                 break;
               case 'playlists':
@@ -198,6 +216,7 @@ export default {
                 break;
             }
           });
+          mergeIdTrack();
           NProgress.done();
           this.show = true;
         });
@@ -208,6 +227,15 @@ export default {
         this.search('albums'),
         this.search('tracks'),
       ];
+      if (parsed && parsed.type === 'song') {
+        requests.push(
+          getTrackDetail(String(parsed.id))
+            .then(data => {
+              idTrack = data?.songs?.[0] ?? null;
+            })
+            .catch(() => {})
+        );
+      }
       const requests2 = [this.search('musicVideos'), this.search('playlists')];
 
       requestAll(requests);
@@ -216,9 +244,13 @@ export default {
     getTracksDetail() {
       const trackIDs = this.tracks.map(t => t.id);
       if (trackIDs.length === 0) return;
-      getTrackDetail(trackIDs.join(',')).then(result => {
-        this.tracks = result.songs;
-      });
+      const keywords = this.keywords;
+      getTrackDetail(trackIDs.join(','))
+        .then(result => {
+          if (keywords !== this.keywords || !result?.songs) return;
+          this.tracks = result.songs;
+        })
+        .catch(() => {});
     },
   },
 };

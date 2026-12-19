@@ -22,6 +22,8 @@ export function getListSourcePath() {
     return state.player.playlistSource.id;
   } else if (state.player.playlistSource.type === 'cloudDisk') {
     return '/library';
+  } else if (state.player.playlistSource.type === 'intelligence') {
+    return `/playlist/${state.player.playlistSource.id}`;
   } else {
     return `/${state.player.playlistSource.type}/${state.player.playlistSource.id}`;
   }

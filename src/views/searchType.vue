@@ -42,6 +42,7 @@
 <script>
 import { getTrackDetail } from '@/api/track';
 import { search } from '@/api/others';
+import { parseNeteaseInput } from '@/utils/neteaseLink';
 import locale from '@/locale';
 import { camelCase } from 'change-case';
 import NProgress from 'nprogress';
@@ -91,35 +92,70 @@ export default {
         artists: 100,
         playlists: 1000,
       };
-      return search({
-        keywords: this.keywords,
-        type: typeTable[this.type],
-        offset: this.result.length,
-      }).then(result => {
-        result = result.result;
-        this.hasMore = result.hasMore ?? true;
+      const isFirstTracksPage =
+        this.type === 'tracks' && this.result.length === 0;
+      const parsed = isFirstTracksPage
+        ? parseNeteaseInput(this.keywords)
+        : null;
+      const idTrackPromise =
+        parsed && parsed.type === 'song'
+          ? getTrackDetail(String(parsed.id))
+              .then(data => data?.songs?.[0] ?? null)
+              .catch(() => null)
+          : Promise.resolve(null);
+
+      return Promise.all([
+        search({
+          keywords: this.keywords,
+          type: typeTable[this.type],
+          offset: this.result.length,
+        }).catch(err => {
+          const msg = err?.response?.data?.msg || err?.response?.data?.message;
+          if (msg) this.$store.dispatch('showToast', msg);
+          return null;
+        }),
+        idTrackPromise,
+      ]).then(([result, idTrack]) => {
+        const payload = result?.result;
+        if (!payload) {
+          if (idTrack) {
+            this.result = [idTrack];
+          }
+          this.hasMore = false;
+          NProgress.done();
+          this.show = true;
+          return;
+        }
+        this.hasMore = payload.hasMore ?? true;
         switch (this.type) {
           case 'musicVideos':
-            this.result.push(...result.mvs);
-            if (result.mvCount <= this.result.length) {
+            this.result.push(...(payload.mvs ?? []));
+            if ((payload.mvCount ?? 0) <= this.result.length) {
               this.hasMore = false;
             }
             break;
           case 'artists':
-            this.result.push(...result.artists);
+            this.result.push(...(payload.artists ?? []));
             break;
           case 'albums':
-            this.result.push(...result.albums);
-            if (result.albumCount <= this.result.length) {
+            this.result.push(...(payload.albums ?? []));
+            if ((payload.albumCount ?? 0) <= this.result.length) {
               this.hasMore = false;
             }
             break;
-          case 'tracks':
-            this.result.push(...result.songs);
+          case 'tracks': {
+            const songs = payload.songs ?? [];
+            if (idTrack) {
+              const rest = songs.filter(t => t.id !== idTrack.id);
+              this.result = [idTrack, ...rest];
+            } else {
+              this.result.push(...songs);
+            }
             this.getTracksDetail();
             break;
+          }
           case 'playlists':
-            this.result.push(...result.playlists);
+            this.result.push(...(payload.playlists ?? []));
             break;
         }
         NProgress.done();
@@ -129,9 +165,11 @@ export default {
     getTracksDetail() {
       const trackIDs = this.result.map(t => t.id);
       if (trackIDs.length === 0) return;
-      getTrackDetail(trackIDs.join(',')).then(result => {
-        this.result = result.songs;
-      });
+      getTrackDetail(trackIDs.join(','))
+        .then(result => {
+          if (result?.songs) this.result = result.songs;
+        })
+        .catch(() => {});
     },
   },
 };

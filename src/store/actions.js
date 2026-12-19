@@ -85,14 +85,18 @@ export default {
       // failed; skip instead of throwing from every page that loads likes.
       const uid = state.data.user?.userId;
       if (!uid) return Promise.resolve();
-      return userLikedSongsIDs({ uid }).then(result => {
-        if (result.ids) {
-          commit('updateLikedXXX', {
-            name: 'songs',
-            data: result.ids,
-          });
-        }
-      });
+      return userLikedSongsIDs({ uid })
+        .then(result => {
+          if (result.ids) {
+            commit('updateLikedXXX', {
+              name: 'songs',
+              data: result.ids,
+            });
+          }
+        })
+        .catch(err => {
+          console.debug('[debug][actions.js] fetchLikedSongs failed', err);
+        });
     } else {
       // TODO:搜索ID登录的用户
     }

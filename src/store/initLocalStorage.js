@@ -19,7 +19,6 @@ let localStorage = {
     downloadPath: '',
     lyricFontSize: 28,
     outputDevice: 'default',
-    showPlaylistsByAppleMusic: true,
     automaticallyCacheSongs: true,
     cacheLimit: 8192,
     enableReversedMode: false,

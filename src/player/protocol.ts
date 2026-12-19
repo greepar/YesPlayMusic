@@ -14,6 +14,7 @@ export const PLAYER_COMMANDS = [
   'playArtistByID',
   'playTrackOnListByID',
   'playIntelligenceListById',
+  'enterIntelligenceMode',
   'addTrackToPlayNext',
   'playPersonalFM',
   'moveToFMTrash',
